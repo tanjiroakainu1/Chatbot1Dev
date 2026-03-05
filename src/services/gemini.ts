@@ -2,16 +2,16 @@ import type { ChatMessage } from '@/types/chat'
 import type { GeminiGenerateRequest, GeminiGenerateResponse, GeminiResponsePart } from '@/types/gemini'
 import { EXTRA_INFO_FOR_AI } from '@/constants/extraInfo'
 
-const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
+const V1_BASE = 'https://generativelanguage.googleapis.com/v1/models'
+const V1BETA_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 
-/** Try in order until one works (first without 404 wins). */
+/** Try v1 first (stable), then v1beta. No gemini-pro (deprecated, always 404). */
 const MODEL_FALLBACK_LIST = [
   'gemini-2.5-flash',
   'gemini-2.0-flash',
   'gemini-1.5-flash',
   'gemini-1.5-flash-8b',
   'gemini-1.5-pro',
-  'gemini-pro',
 ] as const
 
 function getApiKey(): string {
@@ -100,34 +100,36 @@ export async function sendToGemini(
   let lastError: Error | null = null
 
   for (const model of MODEL_FALLBACK_LIST) {
-    try {
-      const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${apiKey}`
-      const body: Record<string, unknown> = { ...SYSTEM_INSTRUCTION, contents }
+    for (const base of [V1_BASE, V1BETA_BASE]) {
+      try {
+        const url = `${base}/${model}:generateContent?key=${apiKey}`
+        const body: Record<string, unknown> = { ...SYSTEM_INSTRUCTION, contents }
 
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
 
-      const data: GeminiGenerateResponse = await res.json()
+        const data: GeminiGenerateResponse = await res.json()
 
-      if (!res.ok) {
-        lastError = new Error(data.error?.message ?? res.statusText ?? `Model ${model}: ${res.status}`)
+        if (!res.ok) {
+          lastError = new Error(data.error?.message ?? res.statusText ?? `Model ${model}: ${res.status}`)
+          continue
+        }
+
+        const parts = data.candidates?.[0]?.content?.parts
+        const { text, image } = parseResponseParts(parts)
+        if (!text && !image) {
+          lastError = new Error(`Model ${model}: no response content`)
+          continue
+        }
+
+        return { text: text || '', image }
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error(String(err))
         continue
       }
-
-      const parts = data.candidates?.[0]?.content?.parts
-      const { text, image } = parseResponseParts(parts)
-      if (!text && !image) {
-        lastError = new Error(`Model ${model}: no response content`)
-        continue
-      }
-
-      return { text: text || '', image }
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error(String(err))
-      continue
     }
   }
 
