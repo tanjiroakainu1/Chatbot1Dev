@@ -22,4 +22,4 @@ The app uses this image in the header and next to assistant messages. If no imag
 - In the Vercel project: **Settings → Environment Variables** add:
   - **Name:** `VITE_GEMINI_API_KEY`
   - **Value:** your Gemini API key (from [Google AI Studio](https://aistudio.google.com/app/apikey))
-- Redeploy after adding the variable so the chatbot can call the Gemini API.
+- **Important:** Redeploy **after** adding the variable (Deployments → ⋮ → Redeploy). Vite bakes `VITE_*` vars into the build, so the key must exist when the build runs.

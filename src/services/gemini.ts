@@ -5,19 +5,25 @@ import { EXTRA_INFO_FOR_AI } from '@/constants/extraInfo'
 const V1_BASE = 'https://generativelanguage.googleapis.com/v1/models'
 const V1BETA_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 
-/** Try v1 first (stable), then v1beta. No gemini-pro (deprecated, always 404). */
+/** Try v1 then v1beta. Include versioned IDs (-001) — unversioned names often 404 on AI Studio keys. */
 const MODEL_FALLBACK_LIST = [
-  'gemini-2.5-flash',
   'gemini-2.0-flash',
+  'gemini-2.0-flash-001',
   'gemini-1.5-flash',
   'gemini-1.5-flash-8b',
+  'gemini-1.5-flash-001',
+  'gemini-1.5-flash-8b-001',
   'gemini-1.5-pro',
+  'gemini-1.5-pro-001',
+  'gemini-2.5-flash',
 ] as const
 
 function getApiKey(): string {
   const key = import.meta.env.VITE_GEMINI_API_KEY
   if (!key || typeof key !== 'string') {
-    throw new Error('Missing VITE_GEMINI_API_KEY. Add it to your .env file.')
+    throw new Error(
+      'Missing VITE_GEMINI_API_KEY. Local: add it to .env. Vercel: set it in Project → Settings → Environment Variables, then redeploy.'
+    )
   }
   return key
 }
